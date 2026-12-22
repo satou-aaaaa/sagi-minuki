@@ -35,6 +35,12 @@ const prevDay = (k) => new Date(Date.parse(k) - 864e5).toISOString().slice(0, 10
   const safeBad = D.TPL.filter((t) => t.t === "safe" && (t.L.some(([, f]) => f) || !t.why || len(t.why) > 80)).map((t) => t.id);
   check("ふつうの連絡には、あやしい所が無く、安心できる理由（80字以内）がある", safeBad.length === 0, safeBad.join(","));
   const lineBad = D.TPL.flatMap((t) => t.L.filter(([s]) => len(s) > 40).map(([s]) => `${t.id}:${len(s)}`));
+  { // 読まずに「長い・行が多い＝詐欺」で当たる、をなくす（2026-12-22 磨く回：3行以上＝詐欺で95%当たっていた。ふつうの連絡は短く2行ばかりだった）。今日の5問・上級を3年分作り、長さ・行数のどんな境目でも、あたりを7割5分までにする
+    const cnt = (t) => t.L.map((x) => x[0]).join("").length; let worst = 0, n = 0; const days = [];
+    for (let i = 0; i < 365 * 3; i++) { const k = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10); for (const x of G.dailyList(k).concat(G.hardList(k))) days.push(G.byId.get(x.id)); }
+    for (const [name, f] of [["行", (t) => t.L.length], ["字", cnt]]) for (let th = 1; th <= 140; th++) { const ok = days.filter((t) => (f(t) >= th) === G.isScam(t)).length / days.length; if (ok > worst) { worst = ok; n = `${name}${th}` ; } }
+    check("文の長さ・行の数だけでは、詐欺かふつうの連絡かを7割5分より多く当てられない", worst <= 0.75, `${(worst * 100).toFixed(1)}%（${n}）`);
+  }
   check("1行は40字以内（一画面に収まる）", lineBad.length === 0, lineBad.join(","));
   const fBad = Object.entries(D.FLAGS).filter(([, f]) => !f.name || len(f.name) > 18 || !f.tip || len(f.tip) > 70 || !f.src.length || !f.src.every((k) => D.SRC[k])).map(([k]) => k);
   check("あやしい所の見出しは18字以内・見分け方は70字以内・出どころがある", fBad.length === 0, fBad.join(","));
